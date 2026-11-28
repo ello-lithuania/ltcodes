@@ -1,0 +1,10 @@
+{
+  "title": "ltcodes: Lithuanian personal code, company code, VAT and IBAN validation",
+  "upload_type": "software",
+  "description": "<p>Validation of Lithuanian personal codes (asmens kodas), company codes (įmonės kodas), VAT numbers and IBANs, written in many languages – Rust, R, Swift, C, JavaScript, Clojure, D, OCaml, Haxe, Prolog, Raku and more – and checked against one shared set of test vectors (<code>test_vectors.json</code>). The company code rule was tested against all company codes in the open data of the Lithuanian Register Centre.</p><p>Made by Justas – <a href=\"https://kokybiskasvetaine.lt/\">KokybiskaSvetaine.lt</a>, a one-person web studio in Lithuania.</p>",
+  "creators": [
+    { "name": "Justas", "affiliation": "KokybiskaSvetaine.lt" }
+  ],
+  "license": "MIT",
+  "keywords": ["Lithuania", "personal code", "company code", "VAT", "IBAN", "validation", "checksum", "open data"]
+}
