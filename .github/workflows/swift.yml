@@ -1,0 +1,47 @@
+name: Swift (SwiftPM + CocoaPods)
+on:
+  push:
+    paths: ['swift/**', 'Package.swift', 'LTCodes.podspec', 'test_vectors.json', '.github/workflows/swift.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Push the pod to CocoaPods trunk (registers a session by e-mail if there is no COCOAPODS_TRUNK_TOKEN)'
+        type: boolean
+        default: false
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: pod lib lint LTCodes.podspec --allow-warnings
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: [linux, macos]
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trunk session
+        run: |
+          if [ -n "$COCOAPODS_TRUNK_TOKEN" ] && pod trunk me; then exit 0; fi
+          unset COCOAPODS_TRUNK_TOKEN
+          pod trunk register info@kokybiskasvetaine.lt 'Justas' --description='ltcodes GitHub Actions'
+          echo "::notice::Open the CocoaPods e-mail sent to info@kokybiskasvetaine.lt and click the link (waiting up to 30 min)"
+          for i in $(seq 1 60); do
+            if pod trunk me >/dev/null 2>&1; then pod trunk me; exit 0; fi
+            sleep 30
+          done
+          echo "::error::Trunk session was not confirmed in time"
+          exit 1
+      - name: Push the pod
+        run: |
+          [ -n "$COCOAPODS_TRUNK_TOKEN" ] || unset COCOAPODS_TRUNK_TOKEN
+          pod trunk push LTCodes.podspec --allow-warnings
