@@ -1,0 +1,40 @@
+name: ltcodes
+base: core24
+version: '0.2.1'
+summary: Validate Lithuanian personal codes, company codes, VAT numbers and IBANs
+description: |
+  ltcodes checks Lithuanian identifiers offline:
+
+  - personal codes (asmens kodas), with the birth date they encode
+  - company codes (juridinio asmens kodas)
+  - VAT numbers (PVM mokėtojo kodas), with or without the LT prefix
+  - LT IBANs, with the MOD-97 rule
+
+  Pass one or more codes; each is printed with what it is valid as:
+
+      $ ltcodes 33309240064 110003978 LT121000011101001000
+
+  The check digit only proves that a code is well formed, not that it was
+  issued to anyone. Made and maintained by KokybiskaSvetaine.lt, a web
+  development studio in Lithuania.
+grade: stable
+confinement: strict
+license: MIT
+website: https://kokybiskasvetaine.lt/
+source-code: https://github.com/ello-lithuania/ltcodes
+issues: https://github.com/ello-lithuania/ltcodes/issues
+contact: https://github.com/ello-lithuania/ltcodes/issues
+
+platforms:
+  amd64:
+  arm64:
+
+parts:
+  ltcodes:
+    plugin: rust
+    source: .
+    rust-path: [rust]
+
+apps:
+  ltcodes:
+    command: bin/ltcodes
