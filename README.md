@@ -16,6 +16,7 @@ Validate Lithuanian personal codes, company codes, VAT numbers and IBANs. The sa
 | SWI-Prolog | [`prolog/`](prolog), [`pack.pl`](pack.pl) | `ltcodes` pack |
 | Raku | [`raku/`](raku) | `LTCodes` on zef |
 | Swift | [`swift/`](swift), [`Package.swift`](Package.swift) | `LTCodes` on CocoaPods, Swift Package Manager |
+| QGIS (Processing algorithm and expression functions) | [`qgis/ltcodes_qgis/`](qgis/ltcodes_qgis) | Lithuanian Codes Validator on plugins.qgis.org |
 
 The `ltcodes` command is also packaged for conda ([`packaging/conda/`](packaging/conda)), Chef ([`chef/ltcodes/`](chef/ltcodes)), Chocolatey, RPM / COPR, Alpine, MacPorts and the AUR ([`packaging/`](packaging)).
 

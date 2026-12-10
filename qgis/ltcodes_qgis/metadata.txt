@@ -1,0 +1,21 @@
+[general]
+name=Lithuanian Codes Validator
+qgisMinimumVersion=3.40
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Validate Lithuanian personal codes, company codes, VAT numbers and IBANs in attribute tables.
+version=0.1.0
+author=Justas Arbatauskis
+email=info@kokybiskasvetaine.lt
+about=Adds the Processing algorithm "Validate Lithuanian codes", which checks one field of a vector layer and writes three new fields: ltc_valid (true or false), ltc_kinds (what the value is valid as: personal, company, vat, iban) and ltc_birth (the birth date carried by a personal code). It also adds the expression functions lt_code_kinds(), lt_code_valid() and lt_birth_date() for the field calculator, filters, labels and styling.
+    Checked: personal codes (asmens kodas) - date and check digit; company codes (juridinio asmens kodas) - check digit; VAT numbers (PVM moketojo kodas) with or without the LT prefix; Lithuanian IBANs - the MOD-97 rule. Numbers stored in integer fields are handled too.
+    Pure Python with no dependencies. The rules are the same as in the ltcodes library and pass its shared test vectors. A valid check digit only proves that a code is well formed, not that it was issued to anyone.
+tracker=https://github.com/ello-lithuania/ltcodes/issues
+repository=https://github.com/ello-lithuania/ltcodes
+homepage=https://kokybiskasvetaine.lt/
+hasProcessingProvider=yes
+tags=lithuania,validation,data quality,attribute table,processing,iban,vat,field calculator
+icon=icon.png
+experimental=False
+deprecated=False
+changelog=0.1.0 - First release: Processing algorithm and expression functions.
