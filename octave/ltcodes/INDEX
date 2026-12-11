@@ -1,0 +1,8 @@
+ltcodes >> Lithuanian code validation
+Validation
+ lt_is_personal_code
+ lt_is_company_code
+ lt_is_vat_number
+ lt_is_iban
+Information
+ lt_birth_date

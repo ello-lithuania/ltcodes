@@ -1,0 +1,11 @@
+Name: ltcodes
+Version: 1.0.0
+Date: 2026-12-11
+Author: Justas
+Maintainer: Justas (https://kokybiskasvetaine.lt/)
+Title: Lithuanian code validation
+Description: Validate Lithuanian personal codes, company codes, VAT numbers and
+ IBANs, and read the birth date from a personal code.
+License: MIT
+Url: https://kokybiskasvetaine.lt/
+Depends: octave (>= 6.1.0)
