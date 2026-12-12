@@ -163,7 +163,7 @@ jobs:
         with:
           ghc-version: "9.6"
           cabal-version: latest
-      - name: Publish vardadieniai-1.0.0 to Hackage (user DovanosSuVardu)
+      - name: Publish vardadieniai-1.0.0 to Hackage (user DovanosSuVardu, password in HACKAGE_PASSWORD)
         if: env.HACKAGE_PASSWORD != ''
         run: |
           if curl -sf https://hackage.haskell.org/package/vardadieniai-1.0.0 >/dev/null; then echo "already on Hackage"; exit 0; fi
