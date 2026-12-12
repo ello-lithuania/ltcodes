@@ -146,10 +146,21 @@ jobs:
         if: env.PW != ''
         run: |
           zef install --/test fez
-          # fez hides the password with stty, so give it a pseudo-terminal
-          printf '%s\n%s\n%s\n' "labas@dovanasuvardu.lt" "dovanosuvardu" "$PW" | script -qec "fez register" /dev/null || echo "register: already done or failed"
-          printf '%s\n%s\n' "dovanosuvardu" "$PW" | script -qec "fez login" /dev/null
-          cd vd/raku && fez upload
+          cd vd/raku
+          tar czf "$RUNNER_TEMP/Vardadieniai-1.0.0.tar.gz" --transform 's,^\./,Vardadieniai-1.0.0/,' ./META6.json ./lib ./t ./README.md ./LICENSE
+          raku -e '
+            use Fez::API;
+            my $pw = %*ENV<PW>;
+            my $r = register("labas@dovanasuvardu.lt", "dovanosuvardu", $pw);
+            say "register: ", $r.success, " ", $r.message // "";
+            my $l = login("dovanosuvardu", $pw);
+            die "login failed: " ~ ($l.message // "") unless $l.success;
+            my $m = update-meta($l.key, "Dovanos su vardu", "https://dovanasuvardu.lt/", "");
+            say "meta: ", $m.success;
+            my $u = direct-upload($l.key, %*ENV<RUNNER_TEMP> ~ "/Vardadieniai-1.0.0.tar.gz");
+            say "upload: ", $u.success, " ", $u.message // "";
+            exit($u.success ?? 0 !! 1);
+          '
   hackage:
     runs-on: ubuntu-latest
     env:
