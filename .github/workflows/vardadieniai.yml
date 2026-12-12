@@ -1,6 +1,6 @@
 name: Publish vardadieniai ports
 # Publishes the ports from ello-lithuania/lietuviski-vardadieniai with this organisation's registry tokens.
-# Each job skips when its token is missing or the version is already published, so re-runs are safe.
+# Each job skips when its token is missing or the version is already published, so re-runs are safe (npm: scoped @ellolt name).
 on:
   push:
     branches: [main]
