@@ -162,6 +162,8 @@ jobs:
             exit($u.success ?? 0 !! 1);
           '
   hackage:
+    # Off: a new Hackage account must be added to the Uploaders group by the trustees first.
+    if: false
     runs-on: ubuntu-latest
     env:
       HACKAGE_PASSWORD: ${{ secrets.HACKAGE_PASSWORD }}
