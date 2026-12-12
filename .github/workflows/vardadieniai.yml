@@ -52,6 +52,7 @@ jobs:
         run: |
           haxe -cp src -cp test -main Test --interp
           zip -r vardadieniai.zip haxelib.json src README.md LICENSE
+          haxelib register dovanosuvardu labas@dovanasuvardu.lt "Dovanos su vardu" "$PW" "$PW" || echo "already registered"
           haxelib submit vardadieniai.zip "$PW" --always
   clojars:
     runs-on: ubuntu-latest
