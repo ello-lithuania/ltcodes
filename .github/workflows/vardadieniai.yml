@@ -146,8 +146,9 @@ jobs:
         if: env.PW != ''
         run: |
           zef install --/test fez
-          printf '%s\n%s\n%s\n%s\n' "labas@dovanasuvardu.lt" "dovanosuvardu" "$PW" "$PW" | fez register || echo "register: already done or failed"
-          printf '%s\n%s\n' "dovanosuvardu" "$PW" | fez login
+          # fez hides the password with stty, so give it a pseudo-terminal
+          printf '%s\n%s\n%s\n' "labas@dovanasuvardu.lt" "dovanosuvardu" "$PW" | script -qec "fez register" /dev/null || echo "register: already done or failed"
+          printf '%s\n%s\n' "dovanosuvardu" "$PW" | script -qec "fez login" /dev/null
           cd vd/raku && fez upload
   hackage:
     runs-on: ubuntu-latest
