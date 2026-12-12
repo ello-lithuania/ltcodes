@@ -116,7 +116,29 @@ jobs:
           name=$(node -p "require('./package.json').name"); version=$(node -p "require('./package.json').version")
           if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name $version is already published"; exit 0; fi
           npm publish --access public
+  conda:
+    runs-on: ubuntu-latest
+    env:
+      ANACONDA_API_KEY: ${{ secrets.ANACONDA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - uses: prefix-dev/rattler-build-action@v0.2.39
+        with:
+          recipe-path: vd/packaging/conda/recipe.yaml
+          build-args: -c conda-forge
+          artifact-name: conda-vardadieniai
+      - name: Upload to anaconda.org (ellolt)
+        if: env.ANACONDA_API_KEY != ''
+        run: |
+          for pkg in $(find output -type f -name '*.conda'); do
+            rattler-build upload anaconda --owner ellolt --force "$pkg"
+          done
   cocoapods:
+    # Only when asked: a trunk session is registered for labas@dovanasuvardu.lt and waits up to 30 min for the e-mail link.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pod]')
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -126,10 +148,19 @@ jobs:
         with:
           repository: ${{ env.VD_REPO }}
           path: vd
+      - name: Trunk session
+        run: |
+          if [ -n "$COCOAPODS_TRUNK_TOKEN" ] && pod trunk me; then exit 0; fi
+          unset COCOAPODS_TRUNK_TOKEN
+          pod trunk register labas@dovanasuvardu.lt 'Dovanos su vardu' --description='vardadieniai GitHub Actions'
+          echo "::notice::Open the CocoaPods e-mail sent to labas@dovanasuvardu.lt and click the link (waiting up to 30 min)"
+          for i in $(seq 1 60); do
+            if pod trunk me >/dev/null 2>&1; then pod trunk me; exit 0; fi
+            sleep 30
+          done
+          echo "::error::Trunk session was not confirmed in time"; exit 1
       - name: Push the Vardadieniai pod
-        if: env.COCOAPODS_TRUNK_TOKEN != ''
         working-directory: vd
         run: |
-          version=$(sed -n "s/^  s.version *= *'\(.*\)'/\1/p" Vardadieniai.podspec)
-          if pod trunk info Vardadieniai 2>/dev/null | grep -q " - $version "; then echo "already on trunk"; exit 0; fi
+          [ -n "$COCOAPODS_TRUNK_TOKEN" ] || unset COCOAPODS_TRUNK_TOKEN
           pod trunk push Vardadieniai.podspec --allow-warnings
