@@ -116,6 +116,20 @@ jobs:
           name=$(node -p "require('./package.json').name"); version=$(node -p "require('./package.json').version")
           if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name $version is already published"; exit 0; fi
           npm publish --access public
+  chocolatey:
+    runs-on: windows-latest
+    env:
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+    steps:
+      - name: Push vardadieniai.1.0.0.nupkg from the rust-v1.0.0 release
+        if: env.CHOCOLATEY_API_KEY != ''
+        shell: pwsh
+        run: |
+          $u = "https://community.chocolatey.org/api/v2/package/vardadieniai/1.0.0"
+          try { Invoke-WebRequest $u -Method Head -UseBasicParsing | Out-Null; Write-Host "already on Chocolatey"; exit 0 } catch {}
+          Invoke-WebRequest "https://github.com/${{ env.VD_REPO }}/releases/download/rust-v1.0.0/vardadieniai.1.0.0.nupkg" -OutFile vardadieniai.1.0.0.nupkg
+          choco push vardadieniai.1.0.0.nupkg --source https://push.chocolatey.org/ --api-key "$env:CHOCOLATEY_API_KEY"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
   conda:
     runs-on: ubuntu-latest
     env:
