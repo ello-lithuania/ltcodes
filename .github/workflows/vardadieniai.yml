@@ -1,0 +1,135 @@
+name: Publish vardadieniai ports
+# Publishes the ports from ello-lithuania/lietuviski-vardadieniai with this organisation's registry tokens.
+# Each job skips when its token is missing or the version is already published, so re-runs are safe.
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/vardadieniai.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  VD_REPO: ello-lithuania/lietuviski-vardadieniai
+jobs:
+  chef:
+    runs-on: ubuntu-latest
+    env:
+      SUPERMARKET_USER: ${{ secrets.SUPERMARKET_USER || 'ellolt' }}
+      SUPERMARKET_KEY: ${{ secrets.SUPERMARKET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - name: Share the cookbook on Chef Supermarket
+        if: env.SUPERMARKET_KEY != ''
+        run: |
+          version=$(sed -n "s/^version '\(.*\)'/\1/p" vd/chef/vardadieniai/metadata.rb)
+          if curl -sf "https://supermarket.chef.io/api/v1/cookbooks/vardadieniai/versions/$version" >/dev/null; then
+            echo "vardadieniai $version is already on Supermarket"; exit 0
+          fi
+          curl -fsSL https://omnitruck.cinc.sh/install.sh | sudo bash -s -- -P cinc-workstation
+          printf '%s\n' "$SUPERMARKET_KEY" | tr -d '\r' > "$RUNNER_TEMP/supermarket.pem"
+          mkdir -p "$RUNNER_TEMP/cookbooks" && cp -r vd/chef/vardadieniai "$RUNNER_TEMP/cookbooks/"
+          knife supermarket share vardadieniai "Utilities" --cookbook-path "$RUNNER_TEMP/cookbooks" \
+            --user "$SUPERMARKET_USER" --key "$RUNNER_TEMP/supermarket.pem" \
+            --supermarket-site https://supermarket.chef.io
+  haxe:
+    runs-on: ubuntu-latest
+    env:
+      PW: ${{ secrets.HAXELIB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.6
+      - name: Submit to lib.haxe.org
+        if: env.PW != ''
+        working-directory: vd/haxe
+        run: |
+          haxe -cp src -cp test -main Test --interp
+          zip -r vardadieniai.zip haxelib.json src README.md LICENSE
+          haxelib submit vardadieniai.zip "$PW" --always
+  clojars:
+    runs-on: ubuntu-latest
+    env:
+      CLOJARS_PASSWORD: ${{ secrets.CLOJARS_DEPLOY_TOKEN }}
+      CLOJARS_USERNAME: ellolt
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          cli: latest
+      - name: Deploy net.clojars.ellolt/vardadieniai
+        if: env.CLOJARS_PASSWORD != ''
+        working-directory: vd/clojure
+        run: |
+          version=$(sed -n 's/^(def version "\(.*\)")/\1/p' build.clj)
+          if curl -sf "https://repo.clojars.org/net/clojars/ellolt/vardadieniai/$version/vardadieniai-$version.pom" >/dev/null; then
+            echo "already on Clojars"; exit 0
+          fi
+          clojure -X:test
+          clojure -T:build deploy
+  esp-idf:
+    runs-on: ubuntu-latest
+    env:
+      IDF_COMPONENT_API_TOKEN: ${{ secrets.IDF_COMPONENT_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - name: Upload to the ESP Component Registry
+        if: env.IDF_COMPONENT_API_TOKEN != ''
+        run: |
+          pip install idf-component-manager
+          compote component upload --namespace ello-lithuania --name vardadieniai --project-dir vd/c --allow-existing
+  npm:
+    runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Publish node-red-contrib-vardadieniai
+        if: env.NPM_TOKEN != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        working-directory: vd/node-red
+        run: |
+          name=$(node -p "require('./package.json').name"); version=$(node -p "require('./package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name $version is already published"; exit 0; fi
+          npm publish --access public
+  cocoapods:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - name: Push the Vardadieniai pod
+        if: env.COCOAPODS_TRUNK_TOKEN != ''
+        working-directory: vd
+        run: |
+          version=$(sed -n "s/^  s.version *= *'\(.*\)'/\1/p" Vardadieniai.podspec)
+          if pod trunk info Vardadieniai 2>/dev/null | grep -q " - $version "; then echo "already on trunk"; exit 0; fi
+          pod trunk push Vardadieniai.podspec --allow-warnings
