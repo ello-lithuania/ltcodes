@@ -152,7 +152,7 @@ jobs:
             rattler-build upload anaconda --owner ellolt --force "$pkg"
           done
   cocoapods:
-    # Only when asked: a trunk session is registered for labas@dovanasuvardu.lt and waits up to 30 min for the e-mail link.
+    # Only when asked ([pod] in the commit message): a trunk session for labas@dovanasuvardu.lt waits up to 30 min for the e-mail link.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pod]')
     runs-on: macos-latest
     timeout-minutes: 45
