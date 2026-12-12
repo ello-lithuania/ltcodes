@@ -131,6 +131,44 @@ jobs:
           Invoke-WebRequest "https://github.com/${{ env.VD_REPO }}/releases/download/rust-v1.0.0/vardadieniai.1.0.0.nupkg" -OutFile vardadieniai.1.0.0.nupkg
           choco push vardadieniai.1.0.0.nupkg --source https://push.chocolatey.org/ --api-key "$env:CHOCOLATEY_API_KEY"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+  raku-fez:
+    runs-on: ubuntu-latest
+    env:
+      PW: ${{ secrets.FEZ_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - uses: Raku/setup-raku@v1
+        if: env.PW != ''
+      - name: Register dovanosuvardu (first run) and upload Vardadieniai to zef
+        if: env.PW != ''
+        run: |
+          zef install --/test fez
+          printf '%s\n%s\n%s\n%s\n' "labas@dovanasuvardu.lt" "dovanosuvardu" "$PW" "$PW" | fez register || echo "register: already done or failed"
+          printf '%s\n%s\n' "dovanosuvardu" "$PW" | fez login
+          cd vd/raku && fez upload
+  hackage:
+    runs-on: ubuntu-latest
+    env:
+      HACKAGE_PASSWORD: ${{ secrets.HACKAGE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VD_REPO }}
+          path: vd
+      - uses: haskell-actions/setup@v2
+        if: env.HACKAGE_PASSWORD != ''
+        with:
+          ghc-version: "9.6"
+          cabal-version: latest
+      - name: Publish vardadieniai-1.0.0 to Hackage (user DovanosSuVardu)
+        if: env.HACKAGE_PASSWORD != ''
+        run: |
+          if curl -sf https://hackage.haskell.org/package/vardadieniai-1.0.0 >/dev/null; then echo "already on Hackage"; exit 0; fi
+          cabal update
+          cabal upload --publish -u DovanosSuVardu -p "$HACKAGE_PASSWORD" vd/dist/vardadieniai-1.0.0.tar.gz
   conda:
     runs-on: ubuntu-latest
     env:
