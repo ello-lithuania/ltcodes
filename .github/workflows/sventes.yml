@@ -63,3 +63,93 @@ jobs:
           for s in hkps://keyserver.ubuntu.com hkps://keys.openpgp.org; do gpg --keyserver "$s" --send-keys "$FPR" || true; done
           sleep 120
           mvn -B -ntp -Prelease deploy -Dgpg.keyname="$FPR"
+  haxe:
+    runs-on: ubuntu-latest
+    env:
+      PW: ${{ secrets.HAXELIB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SV_REPO }}
+          path: sv
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.6
+      - name: Submit lietuvos-sventes to lib.haxe.org (user dovanosuvardu)
+        if: env.PW != ''
+        working-directory: sv/haxe
+        run: |
+          haxe -cp src -cp test -main Test --interp
+          zip -r lietuvos-sventes.zip haxelib.json src README.md LICENSE DATA_LICENSE
+          haxelib submit lietuvos-sventes.zip "$PW" --always
+  clojars:
+    runs-on: ubuntu-latest
+    env:
+      CLOJARS_PASSWORD: ${{ secrets.CLOJARS_DEPLOY_TOKEN }}
+      CLOJARS_USERNAME: ellolt
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SV_REPO }}
+          path: sv
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          cli: latest
+      - name: Deploy net.clojars.ellolt/lietuvos-sventes
+        if: env.CLOJARS_PASSWORD != ''
+        working-directory: sv/clojure
+        run: |
+          version=$(sed -n 's/^(def version "\(.*\)")/\1/p' build.clj)
+          if curl -sf "https://repo.clojars.org/net/clojars/ellolt/lietuvos-sventes/$version/lietuvos-sventes-$version.pom" >/dev/null; then
+            echo "already on Clojars"; exit 0
+          fi
+          clojure -X:test
+          clojure -T:build deploy
+  chef:
+    runs-on: ubuntu-latest
+    env:
+      SUPERMARKET_USER: ${{ secrets.SUPERMARKET_USER || 'ellolt' }}
+      SUPERMARKET_KEY: ${{ secrets.SUPERMARKET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SV_REPO }}
+          path: sv
+      - name: Share the lietuvos_sventes cookbook on Chef Supermarket
+        if: env.SUPERMARKET_KEY != ''
+        run: |
+          version=$(sed -n "s/^version '\(.*\)'/\1/p" sv/chef/lietuvos_sventes/metadata.rb)
+          if curl -sf "https://supermarket.chef.io/api/v1/cookbooks/lietuvos_sventes/versions/$version" >/dev/null; then
+            echo "lietuvos_sventes $version is already on Supermarket"; exit 0
+          fi
+          curl -fsSL https://omnitruck.cinc.sh/install.sh | sudo bash -s -- -P cinc-workstation
+          printf '%s\n' "$SUPERMARKET_KEY" | tr -d '\r' > "$RUNNER_TEMP/supermarket.pem"
+          mkdir -p "$RUNNER_TEMP/cookbooks" && cp -r sv/chef/lietuvos_sventes "$RUNNER_TEMP/cookbooks/"
+          rm -rf "$RUNNER_TEMP/cookbooks/lietuvos_sventes/test"
+          knife supermarket share lietuvos_sventes "Utilities" --cookbook-path "$RUNNER_TEMP/cookbooks" \
+            --user "$SUPERMARKET_USER" --key "$RUNNER_TEMP/supermarket.pem" \
+            --supermarket-site https://supermarket.chef.io
+  conda:
+    runs-on: ubuntu-latest
+    env:
+      ANACONDA_API_KEY: ${{ secrets.ANACONDA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SV_REPO }}
+          path: sv
+      - uses: prefix-dev/rattler-build-action@v0.2.39
+        with:
+          recipe-path: sv/packaging/conda/recipe.yaml
+          build-args: -c conda-forge
+          artifact-name: conda-lietuvos-sventes
+      - name: Upload to anaconda.org (ellolt)
+        if: env.ANACONDA_API_KEY != ''
+        run: |
+          for pkg in $(find output -type f -name '*.conda'); do
+            rattler-build upload anaconda --owner ellolt --force "$pkg"
+          done
