@@ -1,0 +1,65 @@
+name: Publish lietuvos-sventes
+# Publishes the libraries from ello-lithuania/lietuvos-sventes with this organisation's registry tokens.
+# Each job skips when its token is missing or the version is already published, so re-runs are safe.
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/sventes.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  SV_REPO: ello-lithuania/lietuvos-sventes
+jobs:
+  crates:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SV_REPO }}
+          path: sv
+      - name: cargo publish lietuvos-sventes
+        if: env.CARGO_REGISTRY_TOKEN != ''
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' sv/rust/Cargo.toml | head -1)
+          if curl -sf -A "ello-lithuania-ci" "https://crates.io/api/v1/crates/lietuvos-sventes/$V" >/dev/null; then
+            echo "lietuvos-sventes $V is already on crates.io"; exit 0
+          fi
+          rustup update stable && rustup default stable
+          cargo publish --allow-dirty --manifest-path sv/rust/Cargo.toml
+  maven-central:
+    # groupId io.github.ello-lithuania (namespace verified by GitHub); signed with a one-off key sent to public keyservers.
+    runs-on: ubuntu-latest
+    env:
+      MAVEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+      MAVEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SV_REPO }}
+          path: sv
+      - name: Skip when the version is already on Maven Central
+        id: chk
+        run: |
+          V=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' sv/java/pom.xml | head -1)
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://repo1.maven.org/maven2/io/github/ello-lithuania/lietuvos-sventes/$V/lietuvos-sventes-$V.pom")
+          if [ "$code" = 200 ]; then echo "run=no" >> "$GITHUB_OUTPUT"; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v4
+        if: env.MAVEN_PASSWORD != '' && steps.chk.outputs.run == 'yes'
+        with:
+          distribution: temurin
+          java-version: "17"
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+      - name: Sign with a one-off key and publish
+        if: env.MAVEN_PASSWORD != '' && steps.chk.outputs.run == 'yes'
+        working-directory: sv/java
+        run: |
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key "Dovanos su vardu <labas@dovanasuvardu.lt>" rsa3072 sign 2y
+          FPR=$(gpg --list-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          for s in hkps://keyserver.ubuntu.com hkps://keys.openpgp.org; do gpg --keyserver "$s" --send-keys "$FPR" || true; done
+          sleep 120
+          mvn -B -ntp -Prelease deploy -Dgpg.keyname="$FPR"
