@@ -9,22 +9,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ello-lithuania/garden-volume
-          ref: e603cdebce2653cae3903c39cc9efb075da49517
+          ref: 97fd6417d6d79b2acdad636244e870e52162e47a
           path: garden-volume
       - uses: actions/checkout@v4
         with:
           repository: ello-lithuania/camp-battery
-          ref: a0197df77e7b42e3fd12f3b16244951f774a68d5
+          ref: 322f06244935dfedc375e9aea55ee51973a2b275
           path: camp-battery
       - uses: actions/checkout@v4
         with:
           repository: ello-lithuania/appliance-cost
-          ref: a073968487b134cbe170660038c128ca7cdd8a2a
+          ref: 6631129a4cb2ce4027ed196094f9c05fa9f7de0d
           path: appliance-cost
       - uses: actions/checkout@v4
         with:
           repository: ello-lithuania/workshop-units
-          ref: 712d2880133dfe3cfa7dc45f66fac84c04858ef8
+          ref: 235a506ff0b695f3dc1db71c3511c6e29c4503cd
           path: workshop-units
       - uses: krdlab/setup-haxe@v1
         with:
