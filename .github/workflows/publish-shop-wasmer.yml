@@ -10,10 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { repo: garden-volume, module: garden_volume, ref: 066df818386549542376f810bf2bf57933bf0471 }
-          - { repo: camp-battery, module: camp_battery, ref: e217ae4cd703225370f7aa83094c3473a9fe07c4 }
-          - { repo: appliance-cost, module: appliance_cost, ref: 8710d8088187c033523de5897cba5e2289018d32 }
-          - { repo: workshop-units, module: workshop_units, ref: faa08e60caedb6c6f3e427aa11e5ceda7f97d2f3 }
+          - { repo: garden-volume, module: garden_volume, ref: 3b53ae6df73d3c94129b9e080742675dd18cda70 }
+          - { repo: camp-battery, module: camp_battery, ref: 58c2d8f40fe63c122c204c1ce04df8d9de6d2640 }
+          - { repo: appliance-cost, module: appliance_cost, ref: 3284dc02e2826c0d9c347838fc027f6654603a5e }
+          - { repo: workshop-units, module: workshop_units, ref: e4353af4d7f364004d0f5103f10959020795f0e8 }
     steps:
       - uses: actions/checkout@v4
         with:
