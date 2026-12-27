@@ -1,0 +1,38 @@
+name: Publish a shop program to Chocolatey
+
+# Pushes the .nupkg attached to a GitHub release that was built and tested in the program's own repository.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Package and repository name
+        required: true
+        type: choice
+        options: [garden-volume, camp-battery, appliance-cost, workshop-units]
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download windows-v1.0.0 --repo "ello-lithuania/${{ inputs.name }}" --pattern "*.nupkg"
+      - name: Install from the file
+        run: |
+          choco install ${{ inputs.name }} --source "$PWD" -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ${{ inputs.name }} --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Push
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        run: |
+          choco push (Get-ChildItem *.nupkg).FullName --source https://push.chocolatey.org/ --api-key "$env:CHOCOLATEY_API_KEY"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
