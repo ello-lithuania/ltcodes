@@ -1,0 +1,38 @@
+name: Publish the workshop and garden ESP components
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to the ESP Component Registry (otherwise only pack)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  esp-idf:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: garden-volume
+            ref: a164ca3beeefc72ac4d3e16876b18a7730b6aab6
+          - name: camp-battery
+            ref: d3a6f44d2f9f9568ff01e170eef76cf538f5aef4
+          - name: appliance-cost
+            ref: ae59add31e599804c33cb2930e7eb8c73d43fcf2
+          - name: workshop-units
+            ref: 48d146f4d9aebe6c30ca451d5c3eba36cfb0a56b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/${{ matrix.name }}
+          ref: ${{ matrix.ref }}
+      - run: pip install idf-component-manager
+      - name: Pack
+        run: compote component pack --name ${{ matrix.name }} --project-dir c/${{ matrix.name }}
+      - name: Upload to the ESP Component Registry
+        if: ${{ inputs.upload }}
+        env:
+          IDF_COMPONENT_API_TOKEN: ${{ secrets.IDF_COMPONENT_API_TOKEN }}
+        run: compote component upload --namespace ello-lithuania --name ${{ matrix.name }} --project-dir c/${{ matrix.name }} --allow-existing
