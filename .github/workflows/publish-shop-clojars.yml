@@ -1,0 +1,51 @@
+name: Publish the workshop and garden Clojure libraries
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to Clojars (otherwise only test)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  clojars:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: garden-volume
+            ref: 93cbdb8d640d6af414588787ff85ae41ecf38074
+          - name: camp-battery
+            ref: 7d9fa70dfb636fdc4a879941e3051f654cd11bf4
+          - name: appliance-cost
+            ref: 490081b5e889d3546d3ace119d38f5947c1ed7b9
+          - name: workshop-units
+            ref: 7b01ad373caa66ddbf3f34e4bd1390e1dfbf2387
+    defaults:
+      run:
+        working-directory: clojure
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/${{ matrix.name }}
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          cli: latest
+      - run: clojure -X:test
+      - name: Deploy to Clojars
+        if: ${{ inputs.deploy }}
+        env:
+          NAME: ${{ matrix.name }}
+          CLOJARS_USERNAME: ellolt
+          CLOJARS_PASSWORD: ${{ secrets.CLOJARS_DEPLOY_TOKEN }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://repo.clojars.org/net/clojars/ellolt/$NAME/1.0.0/$NAME-1.0.0.pom")
+          if [ "$code" = 200 ]; then echo "Already on Clojars"; exit 0; fi
+          clojure -T:build deploy
