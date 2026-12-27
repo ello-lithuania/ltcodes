@@ -1,0 +1,44 @@
+name: Publish the workshop and garden conda packages
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to anaconda.org (otherwise only build and test)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  conda:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: garden-volume
+            ref: 6b3dbd6bedc1ab58d4cf1d34c1bf73b7f3507115
+          - name: camp-battery
+            ref: ecb71af1092e5533457db861accc5e0d3d17ffda
+          - name: appliance-cost
+            ref: 4ef04b4ba89195f4b373c67289b400dbc472e296
+          - name: workshop-units
+            ref: 767fa3dbfe86ec56f29a0af45a4d42d588e38f67
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/${{ matrix.name }}
+          ref: ${{ matrix.ref }}
+      - uses: prefix-dev/rattler-build-action@v0.2.39
+        with:
+          recipe-path: conda/recipe.yaml
+          build-args: -c conda-forge
+          artifact-name: conda-${{ matrix.name }}
+      - name: Upload to anaconda.org
+        if: ${{ inputs.upload }}
+        env:
+          ANACONDA_API_KEY: ${{ secrets.ANACONDA_API_KEY }}
+          ANACONDA_OWNER: ${{ secrets.ANACONDA_OWNER || 'ellolt' }}
+        run: |
+          for pkg in $(find output -type f -name '*.conda'); do
+            rattler-build upload anaconda --owner "$ANACONDA_OWNER" "$pkg"
+          done
