@@ -1,0 +1,59 @@
+name: Publish the workshop and garden haxelibs
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  haxelibs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/garden-volume
+          ref: e603cdebce2653cae3903c39cc9efb075da49517
+          path: garden-volume
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/camp-battery
+          ref: a0197df77e7b42e3fd12f3b16244951f774a68d5
+          path: camp-battery
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/appliance-cost
+          ref: a073968487b134cbe170660038c128ca7cdd8a2a
+          path: appliance-cost
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/workshop-units
+          ref: 712d2880133dfe3cfa7dc45f66fac84c04858ef8
+          path: workshop-units
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.6
+      - name: garden-volume
+        if: ${{ !cancelled() }}
+        env:
+          PW: ${{ secrets.HAXELIB_PASSWORD }}
+        run: |
+          (cd garden-volume/haxe && zip -qr ../../garden-volume.zip haxelib.json src README.md LICENSE)
+          haxelib submit garden-volume.zip "$PW" --always
+      - name: camp-battery
+        if: ${{ !cancelled() }}
+        env:
+          PW: ${{ secrets.HAXELIB_PASSWORD }}
+        run: |
+          (cd camp-battery/haxe && zip -qr ../../camp-battery.zip haxelib.json src README.md LICENSE)
+          haxelib submit camp-battery.zip "$PW" --always
+      - name: appliance-cost
+        if: ${{ !cancelled() }}
+        env:
+          PW: ${{ secrets.HAXELIB_PASSWORD }}
+        run: |
+          (cd appliance-cost/haxe && zip -qr ../../appliance-cost.zip haxelib.json src README.md LICENSE)
+          haxelib submit appliance-cost.zip "$PW" --always
+      - name: workshop-units
+        if: ${{ !cancelled() }}
+        env:
+          PW: ${{ secrets.HAXELIB_PASSWORD }}
+        run: |
+          (cd workshop-units/haxe && zip -qr ../../workshop-units.zip haxelib.json src README.md LICENSE)
+          haxelib submit workshop-units.zip "$PW" --always
