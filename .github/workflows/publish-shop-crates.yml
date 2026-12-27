@@ -1,0 +1,49 @@
+name: Publish the workshop and garden crates
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  crates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/garden-volume
+          ref: c0301a48e0c383127c4a9c5b664db6696800640d
+          path: garden-volume
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/camp-battery
+          ref: 419a711a522e3da3c5710310a36830bc4df912f9
+          path: camp-battery
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/appliance-cost
+          ref: f78ce8e57b850bb9b4a97ce9bdea7a05d6572168
+          path: appliance-cost
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/workshop-units
+          ref: 8eeb260dfbe822a7a15a21e01f6ab280dfeea039
+          path: workshop-units
+      - run: rustup update stable && rustup default stable
+      - name: garden-volume
+        if: ${{ !cancelled() }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --manifest-path garden-volume/rust/Cargo.toml
+      - name: camp-battery
+        if: ${{ !cancelled() }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --manifest-path camp-battery/rust/Cargo.toml
+      - name: appliance-cost
+        if: ${{ !cancelled() }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --manifest-path appliance-cost/rust/Cargo.toml
+      - name: workshop-units
+        if: ${{ !cancelled() }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --manifest-path workshop-units/rust/Cargo.toml
