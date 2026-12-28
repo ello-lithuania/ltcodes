@@ -1,6 +1,6 @@
 name: Publish a shop program to Chocolatey
 
-# Pushes the .nupkg attached to a GitHub release that was built and tested in the program's own repository.
+# Packs the exact program attached to a GitHub release, checks that it is the same file, installs it and pushes it.
 on:
   workflow_dispatch:
     inputs:
@@ -9,10 +9,18 @@ on:
         required: true
         type: choice
         options: [garden-volume, camp-battery, appliance-cost, workshop-units]
-      tag:
-        description: Release that holds the package
+      release:
+        description: Release that holds the program (the one VERIFICATION.txt names)
+        required: true
+        default: windows-v1.0.0
+      files:
+        description: Tag to take the nuspec, VERIFICATION.txt and licence from
         required: true
         default: windows-v1.0.0.1
+      push:
+        description: Push to Chocolatey (otherwise only pack and test)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,20 +31,54 @@ jobs:
     defaults:
       run:
         shell: pwsh
+    env:
+      NAME: ${{ inputs.name }}
+      RELEASE: ${{ inputs.release }}
     steps:
-      - name: Download
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/${{ inputs.name }}
+          ref: ${{ inputs.files }}
+          path: src
+      - name: Pack the released program
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "${{ inputs.tag }}" --repo "ello-lithuania/${{ inputs.name }}" --pattern "*.nupkg"
+        run: |
+          gh release download $env:RELEASE --repo "ello-lithuania/$env:NAME" --pattern "*.zip" --dir rel
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive (Get-ChildItem rel/*.zip).FullName rel/x
+          New-Item -ItemType Directory -Force pk/tools, dist | Out-Null
+          Copy-Item "rel/x/$env:NAME.exe" pk/tools/
+          Copy-Item src/LICENSE pk/tools/LICENSE.txt
+          Copy-Item "src/chocolatey/$env:NAME.nuspec" pk/
+          $sha = (Get-FileHash "rel/x/$env:NAME.exe" -Algorithm SHA256).Hash
+          $text = Get-Content src/chocolatey/VERIFICATION.txt -Raw
+          if (-not $text.Contains("/releases/tag/$env:RELEASE ")) { throw "VERIFICATION.txt names another release" }
+          $text.Replace("__SHA256__", $sha) | Set-Content pk/tools/VERIFICATION.txt -Encoding utf8
+          choco pack "pk/$env:NAME.nuspec" --outputdirectory dist
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Check the packed file against the release
+        run: |
+          Copy-Item (Get-ChildItem dist/*.nupkg).FullName check.zip
+          Expand-Archive check.zip check
+          $a = (Get-FileHash "check/tools/$env:NAME.exe" -Algorithm SHA256).Hash
+          $b = (Get-FileHash "rel/x/$env:NAME.exe" -Algorithm SHA256).Hash
+          if ($a -ne $b) { throw "Packed file differs from the release" }
+          if (-not (Get-Content check/tools/VERIFICATION.txt -Raw).Contains($a)) { throw "VERIFICATION.txt has another checksum" }
+          "SAME $a"
+          Select-Xml -Path "pk/$env:NAME.nuspec" -XPath "//*[local-name()='projectUrl' or local-name()='version']" | ForEach-Object { $_.Node.InnerText }
       - name: Install from the file
         run: |
-          choco install ${{ inputs.name }} --source "$PWD" -y --no-progress
+          choco install $env:NAME --source "$PWD/dist" -y --no-progress
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          ${{ inputs.name }} --version
+          & $env:NAME --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          choco uninstall $env:NAME -y
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Push
+        if: inputs.push
         env:
           CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
         run: |
-          choco push (Get-ChildItem *.nupkg).FullName --source https://push.chocolatey.org/ --api-key "$env:CHOCOLATEY_API_KEY"
+          choco push (Get-ChildItem dist/*.nupkg).FullName --source https://push.chocolatey.org/ --api-key "$env:CHOCOLATEY_API_KEY"
           if ($LASTEXITCODE -ne 0) { exit 1 }
