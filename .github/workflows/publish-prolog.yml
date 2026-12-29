@@ -1,0 +1,50 @@
+name: Test and publish SWI-Prolog packs
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "yes = register with swi-prolog.org after the tests"
+        default: "no"
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    container: swipl:latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - pack: garden_volume
+            goal: "bed_litres(2.4, 1.2, 30, L), bags(L, 50, N)"
+          - pack: camp_battery
+            goal: "battery_wh(100, 12, 50, Wh), battery_plan(Wh, [load(fridge,45,8), load(lamp,5,4,2)], Plan)"
+          - pack: appliance_cost
+            goal: "energy_kwh(150, 24, Kwh, [duty(40)]), running_cost(Kwh, 0.25, Cost)"
+          - pack: workshop_units
+            goal: "convert(100, nm, lbf_ft, X), inch_fraction(10, 16, F, Error)"
+          - pack: security_txt
+            goal: 'security_txt_findings("Contact: http://example.com/\n", Findings)'
+          - pack: lt_namedays
+            goal: "findall(Name, nameday(6, 24, Name), Names), name_dates(jonas, Dates)"
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git ca-certificates >/dev/null
+      - run: git clone -q https://github.com/ello-lithuania/${{ matrix.pack }}.git /tmp/${{ matrix.pack }}
+      - name: Tests
+        working-directory: /tmp/${{ matrix.pack }}
+        run: |
+          swipl --version
+          swipl --on-warning=status -p library=prolog -g run_tests -t halt test/test_${{ matrix.pack }}.pl
+      - name: README example
+        working-directory: /tmp/${{ matrix.pack }}
+        env:
+          GOAL: ${{ matrix.goal }}
+        run: |
+          printf '%s.\n' "$GOAL" > /tmp/goal.txt
+          swipl -g "attach_packs('/tmp', [duplicate(replace)]), use_module(library(${{ matrix.pack }})), setup_call_cleanup(open('/tmp/goal.txt', read, S), read_term(S, G, [variable_names(Bs)]), close(S)), call(G), forall(member(B, Bs), (print(B), nl))" -t halt
+      - name: Publish help
+        run: swipl pack publish --help || true
+      - name: Publish
+        if: inputs.publish == 'yes'
+        run: swipl pack publish https://github.com/ello-lithuania/${{ matrix.pack }}.git
