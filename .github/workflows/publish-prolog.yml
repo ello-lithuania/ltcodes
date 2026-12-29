@@ -5,6 +5,9 @@ on:
       publish:
         description: "yes = register with swi-prolog.org after the tests"
         default: "no"
+      only:
+        description: "one pack name, empty = all"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -43,8 +46,6 @@ jobs:
         run: |
           printf '%s.\n' "$GOAL" > /tmp/goal.txt
           swipl -g "attach_packs('/tmp', [duplicate(replace)]), use_module(library(${{ matrix.pack }})), setup_call_cleanup(open('/tmp/goal.txt', read, S), read_term(S, G, [variable_names(Bs)]), close(S)), call(G), forall(member(B, Bs), (print(B), nl))" -t halt
-      - name: Publish help
-        run: swipl pack publish --help || true
       - name: Publish
-        if: inputs.publish == 'yes'
-        run: swipl pack publish -y https://github.com/ello-lithuania/${{ matrix.pack }}.git
+        if: inputs.publish == 'yes' && (inputs.only == '' || inputs.only == matrix.pack)
+        run: swipl -g "use_module(library(prolog_pack)), pack_publish('https://github.com/ello-lithuania/${{ matrix.pack }}.git', [interactive(false)])" -t halt
