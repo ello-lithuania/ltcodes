@@ -47,4 +47,4 @@ jobs:
         run: swipl pack publish --help || true
       - name: Publish
         if: inputs.publish == 'yes'
-        run: swipl pack publish https://github.com/ello-lithuania/${{ matrix.pack }}.git
+        run: swipl pack publish -y https://github.com/ello-lithuania/${{ matrix.pack }}.git
