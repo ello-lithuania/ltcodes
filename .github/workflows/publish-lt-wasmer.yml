@@ -1,0 +1,59 @@
+name: Test and publish the ltcodes and vardadieniai Wasmer packages
+# Publishing needs the WASMER_TOKEN secret. Run by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish after the tests
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  ltcodes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: wasmerio/setup-wasmer@v3.1
+      - name: Build
+        run: |
+          rustup target add wasm32-wasip1
+          cargo build --release --target wasm32-wasip1 --manifest-path rust/Cargo.toml
+          cp rust/target/wasm32-wasip1/release/ltcodes.wasm LICENSE wasmer/
+      - name: Test
+        run: |
+          printf '#!/bin/sh\nexec wasmer run "%s/wasmer" -- "$@"\n' "$PWD" > ltcodes-wasmer
+          chmod +x ltcodes-wasmer
+          ./ltcodes-wasmer 33309240064 123033512
+          python3 packaging/check_cli.py test_vectors.json ./ltcodes-wasmer
+      - name: Publish
+        if: inputs.publish
+        working-directory: wasmer
+        env:
+          WASMER_TOKEN: ${{ secrets.WASMER_TOKEN }}
+        run: wasmer publish --non-interactive .
+  vardadieniai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ello-lithuania/lietuviski-vardadieniai
+      - uses: wasmerio/setup-wasmer@v3.1
+      - name: Test
+        run: |
+          mkdir wasmer/app
+          cp -r python/src/vardadieniai wasmer/app/
+          cat python/LICENSE python/DATA_LICENSE > wasmer/LICENSE
+          for a in "11-09" "--vardas azuolas" "--menuo 2" "--json 12-24"; do
+            wasmer run ./wasmer -- $a > got.txt
+            PYTHONPATH=python/src python3 -m vardadieniai $a > want.txt
+            cat got.txt | head -5
+            diff got.txt want.txt
+          done
+          wasmer run ./wasmer
+      - name: Publish
+        if: inputs.publish
+        working-directory: wasmer
+        env:
+          WASMER_TOKEN: ${{ secrets.WASMER_TOKEN }}
+        run: wasmer publish --non-interactive .
