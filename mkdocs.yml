@@ -1,0 +1,11 @@
+site_name: Lithuanian codes guide
+site_description: How Lithuanian personal codes, company codes, VAT numbers and IBANs are built and checked
+site_url: https://ltcodes.readthedocs.io/en/latest/
+repo_url: https://github.com/ello-lithuania/ltcodes
+theme: readthedocs
+exclude_docs: requirements.txt
+nav:
+  - Overview: index.md
+  - Check digits by hand: rules.md
+  - Codes in web forms: forms.md
+  - Libraries: libraries.md
